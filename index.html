@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISTEMA DE CONTAGEM - OPERAÇÃO OLTLYH</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --hacker-green: #0ad011;
+        }
+        body {
+            background-color: #050505;
+            color: var(--hacker-green);
+            font-family: 'Fira Code', monospace;
+            overflow: hidden;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        .scanline {
+            width: 100%;
+            height: 100px;
+            z-index: 10;
+            background: linear-gradient(0deg, rgba(0, 0, 0, 0) 0%, rgba(10, 208, 17, 0.1) 50%, rgba(0, 0, 0, 0) 100%);
+            opacity: 0.1;
+            position: absolute;
+            bottom: 100%;
+            animation: scanline 4s linear infinite;
+            pointer-events: none;
+        }
+
+        .crt-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.15) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            z-index: 20;
+            background-size: 100% 3px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .timer-container {
+            text-align: center;
+            border: 1px solid var(--hacker-green);
+            padding: 4rem;
+            background: rgba(0, 10, 0, 0.95);
+            box-shadow: 0 0 30px rgba(10, 208, 17, 0.2);
+            position: relative;
+            z-index: 5;
+            min-width: 450px;
+        }
+
+        #timer {
+            font-size: 7rem;
+            font-weight: bold;
+            text-shadow: 0 0 20px var(--hacker-green);
+            letter-spacing: 4px;
+            margin: 1rem 0;
+        }
+
+        .critical-alert {
+            animation: text-glitch 0.2s infinite;
+            color: #ff0000 !important;
+            text-shadow: 0 0 10px #ff0000 !important;
+        }
+
+        @keyframes text-glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            100% { transform: translate(0); }
+        }
+
+        .status-bar {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            border-top: 1px solid rgba(10, 208, 17, 0.3);
+            padding-top: 1.5rem;
+            min-height: 3rem;
+        }
+
+        .input-hacker {
+            background: black;
+            border: 1px solid var(--hacker-green);
+            color: var(--hacker-green);
+            padding: 0.5rem;
+            margin-bottom: 1rem;
+            text-align: center;
+            outline: none;
+            width: 100%;
+        }
+
+        .btn-action {
+            padding: 0.75rem 2.5rem;
+            border: 1px solid var(--hacker-green);
+            background: transparent;
+            color: var(--hacker-green);
+            font-family: 'Fira Code', monospace;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.2s;
+            width: 100%;
+            display: inline-block;
+        }
+
+        .btn-action:hover {
+            background: var(--hacker-green);
+            color: black;
+            box-shadow: 0 0 15px var(--hacker-green);
+        }
+
+        #final-screen {
+            display: none;
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="scanline"></div>
+    <div class="crt-overlay"></div>
+
+    <div class="timer-container" id="main-ui">
+        <div class="text-xs opacity-50 mb-2">SISTEMA DE OPERAÇÃO CRÍTICA v3.30</div>
+        <div id="timer">30:00</div>
+        
+        <div class="my-6" id="auth-area">
+            <input type="password" id="pass-input" class="input-hacker" placeholder="CHAVE DE ACESSO">
+            <button onclick="checkPassword()" class="btn-action">AUTENTICAR</button>
+        </div>
+
+        <div class="status-bar" id="status-text">AGUARDANDO CREDENCIAIS PARA INICIAR...</div>
+    </div>
+
+    <div class="timer-container" id="final-screen">
+        <div class="text-xs opacity-50 mb-2">PROTOCOLO FINALIZADO</div>
+        <h1 class="text-3xl font-bold mb-6 text-white">ACESSO DISPONÍVEL</h1>
+        <p class="mb-8 opacity-75">O tempo expirou. Clique no botão abaixo para acessar o conteúdo externo.</p>
+        
+        <a href="https://www.youtube.com/watch?v=UDSgwqLMvaY" target="_blank" class="btn-action pulse">
+            ABRIR VÍDEO NO YOUTUBE
+        </a>
+
+        <div class="status-bar mt-8 text-xs">
+            LINK SEGURO GERADO COM SUCESSO.
+        </div>
+    </div>
+
+    <script>
+        let timeLeft = 1800; // 30 minutos (1800 segundos)
+        let timerInterval = null;
+        const correctPassword = "OLTLYH"; 
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(freq, duration, type = 'sine', volume = 0.1) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function updateDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            const timerEl = document.getElementById('timer');
+            timerEl.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+            if (timeLeft <= 10 && timeLeft > 0) {
+                timerEl.classList.add('critical-alert');
+                playSound(1200, 0.3, 'sine', 0.1);
+            } else if (timeLeft > 0) {
+                playSound(150, 0.05, 'square', 0.05); // Clique a cada segundo
+            }
+        }
+
+        function checkPassword() {
+            initAudio();
+            const inputEl = document.getElementById('pass-input');
+            const status = document.getElementById('status-text');
+
+            if (inputEl.value === correctPassword) {
+                startSequence();
+            } else {
+                playSound(80, 0.5, 'sawtooth', 0.1); // Som de erro
+                status.textContent = "ACESSO NEGADO: SENHA INCORRETA";
+                status.style.color = "#ff0000";
+                setTimeout(() => {
+                    status.textContent = "AGUARDANDO CREDENCIAIS PARA INICIAR...";
+                    status.style.color = "";
+                }, 2000);
+            }
+        }
+
+        function startSequence() {
+            document.getElementById('auth-area').classList.add('hidden');
+            document.getElementById('status-text').textContent = "CRONÔMETRO ATIVADO...";
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateDisplay();
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    showFinalScreen();
+                }
+            }, 1000);
+        }
+
+        function showFinalScreen() {
+            document.getElementById('main-ui').style.display = 'none';
+            document.getElementById('final-screen').style.display = 'block';
+            playSound(440, 0.5, 'sine', 0.1);
+            setTimeout(() => playSound(880, 0.8, 'sine', 0.1), 200);
+        }
+    </script>
+</body>
+</html>
